@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101828">
+<title>杠杆股价格换算 App</title>
+<style>
+:root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#182230;background:#f4f6fa}*{box-sizing:border-box}body{margin:0;padding:20px}.app{max-width:960px;margin:auto}header{padding:8px 0 16px}h1{font-size:25px;margin:0 0 7px}.sub,.hint{color:#667085;font-size:13px;line-height:1.55}.panel{background:#fff;border:1px solid #e4e7ec;border-radius:16px;padding:18px;margin:12px 0;box-shadow:0 3px 12px #10182808}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.field label{display:block;font-size:13px;color:#475467;margin:0 0 7px}.field input,.field select{width:100%;padding:11px 12px;border:1px solid #d0d5dd;border-radius:10px;font-size:16px;background:#fff;color:#182230}.tabs{display:flex;gap:7px;overflow:auto;padding:5px 0 8px}.tab{white-space:nowrap;border:1px solid #d0d5dd;background:#fff;padding:10px 13px;border-radius:10px;cursor:pointer}.tab.active{background:#182230;color:#fff;border-color:#182230}h2{font-size:17px;margin:0 0 14px}.result{background:#f2f4f7;border-radius:12px;padding:15px;margin-top:14px}.result small{color:#667085}.big{font-size:29px;font-weight:750;margin-top:5px;font-variant-numeric:tabular-nums}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}button{cursor:pointer;font:inherit}.primary{background:#175cd3;color:white;border:0;padding:11px 15px;border-radius:10px;font-weight:650}.secondary{background:white;border:1px solid #d0d5dd;padding:10px 13px;border-radius:10px}.danger{color:#b42318;border-color:#fecdca}.hidden{display:none}.positive{color:#067647}.negative{color:#b42318}.hint{font-size:12px;margin-top:10px}table{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}th,td{text-align:left;padding:10px 7px;border-bottom:1px solid #eaecf0}th{color:#667085;font-weight:600}.tag{display:inline-block;background:#eff8ff;color:#175cd3;border-radius:99px;padding:4px 8px;font-size:11px}.full{grid-column:1/-1}
+@media(max-width:620px){body{padding:12px}.grid{grid-template-columns:1fr}.panel{padding:14px}h1{font-size:22px}.big{font-size:26px}}
+</style></head>
+<body><main class="app">
+<header><h1>杠杆股价格换算 App</h1><div class="sub">适用于 NEBX / NBIS，也可自定义其他杠杆产品与标的。所有计算在本机浏览器完成。</div></header>
+
+<section class="panel">
+<h2>标的与产品设置</h2>
+<div class="grid">
+ <div class="field"><label>杠杆产品名称</label><input id="productName" value="NEBX"></div>
+ <div class="field"><label>对应标的名称</label><input id="underName" value="NBIS"></div>
+ <div class="field"><label>当前杠杆产品价格 ($)</label><input id="baseP" type="number" min="0" step="0.001" value="2.78"></div>
+ <div class="field"><label>当前标的价格 ($)</label><input id="baseU" type="number" min="0" step="0.01" value="91"></div>
+ <div class="field"><label>估算杠杆倍数（仅供情景模拟）</label><input id="lev" type="number" step="0.1" value="2"></div>
+ <div class="field"><label>估算模式</label><select id="mode"><option value="ratio">价格比例法（默认）</option><option value="daily">单日杠杆涨跌幅法</option></select></div>
+</div>
+<div class="hint">比例法按当前两者价格比例外推；单日杠杆法只模拟标的单日涨跌对应的产品单日变化。实际杠杆ETF/ETP可能每日重置，长期表现受复利路径、费用、跟踪误差等影响。</div>
+</section>
+
+<nav class="tabs">
+<button class="tab active" data-tab="convert">双向换算</button><button class="tab" data-tab="target">目标价格预测</button><button class="tab" data-tab="simulate">涨跌幅模拟</button><button class="tab" data-tab="pnl">持仓盈亏</button><button class="tab" data-tab="history">历史比例记录</button>
+</nav>
+
+<section id="convert" class="panel">
+<h2>双向换算</h2><div class="grid">
+<div class="field"><label id="labelInP">输入 NEBX 价格 ($)</label><input id="inP" type="number" step="0.001" value="2.78"></div>
+<div class="field"><label id="labelOutU">对应 NBIS 估算价格 ($)</label><input id="outU" readonly></div>
+<div class="field"><label id="labelInU">输入 NBIS 价格 ($)</label><input id="inU" type="number" step="0.01" value="100"></div>
+<div class="field"><label id="labelOutP">对应 NEBX 估算价格 ($)</label><input id="outP" readonly></div>
+</div><div class="hint" id="ratioHint"></div>
+</section>
+
+<section id="target" class="panel hidden">
+<h2>目标价格预测</h2><div class="grid">
+<div class="field"><label id="targetLabel">标的目标价格 ($)</label><input id="targetU" type="number" step="0.01" value="100"></div>
+<div class="field"><label>杠杆产品估算价格 ($)</label><input id="targetP" readonly></div>
+</div><div class="result"><small>按所选模型估算</small><div class="big" id="targetBig">—</div><div class="hint" id="targetChange"></div></div>
+</section>
+
+<section id="simulate" class="panel hidden">
+<h2>涨跌幅模拟</h2><div class="grid">
+<div class="field"><label>标的预期涨跌幅 (%)</label><input id="moveU" type="number" step="0.1" value="10"></div>
+<div class="field"><label>模拟后标的价格 ($)</label><input id="simU" readonly></div>
+<div class="field"><label>杠杆产品模拟涨跌幅 (%)</label><input id="moveP" readonly></div>
+<div class="field"><label>杠杆产品模拟价格 ($)</label><input id="simP" readonly></div>
+</div><div class="hint">单日杠杆模式按“标的涨跌幅 × 杠杆倍数”估算，并忽略产品自身其他因素。比例法则按价格比例外推，不代表真实杠杆路径。</div>
+</section>
+
+<section id="pnl" class="panel hidden">
+<h2>持仓盈亏计算</h2><div class="grid">
+<div class="field"><label>持仓方向</label><select id="side"><option value="long">买入持有（做多）</option><option value="short">卖空持有（做空）</option></select></div>
+<div class="field"><label>持仓数量（股）</label><input id="qty" type="number" min="0" step="1" value="140"></div>
+<div class="field"><label>平均成本 ($)</label><input id="cost" type="number" min="0" step="0.001" value="10.759"></div>
+<div class="field"><label>当前/预计卖出价格 ($)</label><input id="mark" type="number" min="0" step="0.001" value="2.78"></div>
+<div class="field"><label>手续费及其他成本 ($)</label><input id="fees" type="number" min="0" step="0.01" value="0"></div>
+</div><div class="result"><small>预计盈亏</small><div class="big" id="pnlBig">—</div><div id="pnlPct" class="hint"></div><div id="pnlExtra" class="hint"></div></div>
+</section>
+
+<section id="history" class="panel hidden">
+<h2>历史价格比例记录</h2><div class="grid">
+<div class="field"><label>记录时产品价格 ($)</label><input id="histP" type="number" step="0.001" placeholder="例如 2.78"></div>
+<div class="field"><label>记录时标的价格 ($)</label><input id="histU" type="number" step="0.01" placeholder="例如 91"></div>
+<div class="field full"><label>备注（可选）</label><input id="histNote" placeholder="例如：开盘、收盘、买入时"></div>
+</div><div class="actions"><button class="primary" id="saveHist">保存当前比例</button><button class="secondary" id="saveBase">将上方基准保存为记录</button><button class="secondary danger" id="clearHist">清空记录</button></div>
+<div id="histTable"></div><div class="hint">记录保存在当前浏览器本地（localStorage）；清除浏览器数据或换设备后可能无法保留。不会自动获取行情。</div>
+</section>
+
+<footer class="hint">重要：这是计算与情景分析工具，不是行情源或投资建议。请核对产品结构、杠杆倍数、复权/拆股及发行人文件；长期价格不能简单按固定倍数推算。</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const num=id=>Number($(id).value);
+const valid=(...xs)=>xs.every(x=>Number.isFinite(x)&&x>0);
+const money=x=>Number.isFinite(x)?'$'+x.toFixed(3):'—';
+function names(){let p=$('productName').value.trim()||'杠杆产品',u=$('underName').value.trim()||'标的';$('labelInP').textContent=`输入 ${p} 价格 ($)`;$('labelOutU').textContent=`对应 ${u} 估算价格 ($)`;$('labelInU').textContent=`输入 ${u} 价格 ($)`;$('labelOutP').textContent=`对应 ${p} 估算价格 ($)`;$('targetLabel').textContent=`${u} 目标价格 ($)`;}
+function estimateProduct(targetU){let bp=num('baseP'),bu=num('baseU'),lev=num('lev');if(!valid(bp,bu,targetU))return NaN;if($('mode').value==='daily'){let r=targetU/bu-1;return bp*Math.max(0,1+lev*r)}return bp*targetU/bu}
+function estimateUnderlying(targetP){let bp=num('baseP'),bu=num('baseU');if(!valid(bp,bu,targetP))return NaN;if($('mode').value==='ratio')return bu*targetP/bp;let lev=num('lev');if(!valid(lev))return NaN;return bu*(1+(targetP/bp-1)/lev)}
+function update(){
+ names();let bp=num('baseP'),bu=num('baseU'),lev=num('lev'),ok=valid(bp,bu);
+ $('ratioHint').textContent=ok?`当前比例：1 ${$('productName').value||'产品'} = ${(bu/bp).toFixed(4)} ${$('underName').value||'标的'}；反向比例 ${(bp/bu).toFixed(6)}。`:'请填写大于 0 的基准价格。';
+ let a=num('inP'),b=num('inU');$('outU').value=valid(bp,bu,a)?(bu*a/bp).toFixed(4):'';$('outP').value=valid(bp,bu,b)?estimateProduct(b).toFixed(4):'';
+ let tu=num('targetU'),tp=estimateProduct(tu);$('targetP').value=Number.isFinite(tp)?tp.toFixed(4):'';$('targetBig').textContent=Number.isFinite(tp)?money(tp):'—';$('targetChange').textContent=Number.isFinite(tp)?`相对基准产品价格变化：${((tp/bp-1)*100).toFixed(2)}%`:'请检查基准价和目标价';
+ let move=num('moveU');if(ok&&Number.isFinite(move)){let newU=bu*(1+move/100),newP=$('mode').value==='daily'?bp*Math.max(0,1+lev*move/100):bp*newU/bu;$('simU').value=newU.toFixed(4);$('simP').value=newP.toFixed(4);$('moveP').value=((newP/bp-1)*100).toFixed(2)+'%'}else{$('simU').value=$('simP').value=$('moveP').value=''}
+ let q=num('qty'),cost=num('cost'),mark=num('mark'),fees=Number($('fees').value)||0,side=$('side').value,good=[q,cost,mark].every(x=>Number.isFinite(x)&&x>=0)&&q>0&&cost>0;
+ if(good){let gross=(mark-cost)*q*(side==='long'?1:-1),net=gross-fees,invest=cost*q,pct=net/invest*100;$('pnlBig').textContent=(net>=0?'+':'')+net.toFixed(2)+' USD';$('pnlBig').className='big '+(net>=0?'positive':'negative');$('pnlPct').textContent=`按成本金额计算回报率：${pct.toFixed(2)}%（未计税费以外的其他影响）`;$('pnlExtra').textContent=`持仓名义成本：$${invest.toFixed(2)}；扣除填写费用后盈亏：$${net.toFixed(2)}`}else{$('pnlBig').textContent='—';$('pnlPct').textContent='请输入有效的股数、成本和价格';$('pnlExtra').textContent=''}
+}
+document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===btn));document.querySelectorAll('main section[id]').forEach(s=>s.classList.toggle('hidden',s.id!==btn.dataset.tab));}));
+['productName','underName','baseP','baseU','lev','mode','inP','inU','targetU','moveU','side','qty','cost','mark','fees'].forEach(id=>$(id).addEventListener('input',update));
+function getHistory(){try{return JSON.parse(localStorage.getItem('levcalc_history')||'[]')}catch(e){return []}}
+function renderHistory(){let arr=getHistory();if(!arr.length){$('histTable').innerHTML='<p class="hint">暂时没有记录。</p>';return}
+ let p=$('productName').value||'产品',u=$('underName').value||'标的';
+ $('histTable').innerHTML=`<table><thead><tr><th>时间</th><th>${p}</th><th>${u}</th><th>${u}/${p}</th><th>备注</th><th></th></tr></thead><tbody>${arr.map((r,i)=>`<tr><td>${r.date}</td><td>$${r.p}</td><td>$${r.u}</td><td>${(r.u/r.p).toFixed(4)}</td><td>${escapeHtml(r.note||'')}</td><td><button class="secondary" data-del="${i}">删除</button></td></tr>`).join('')}</tbody></table>`;
+ document.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{let a=getHistory();a.splice(Number(b.dataset.del),1);localStorage.setItem('levcalc_history',JSON.stringify(a));renderHistory()}));
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function addHistory(p,u,note){if(!valid(p,u)){alert('请输入大于 0 的两项价格');return}let a=getHistory();a.unshift({p,u,note,date:new Date().toLocaleString()});localStorage.setItem('levcalc_history',JSON.stringify(a.slice(0,100)));renderHistory()}
+$('saveHist').onclick=()=>addHistory(num('histP'),num('histU'),$('histNote').value);
+$('saveBase').onclick=()=>addHistory(num('baseP'),num('baseU'),'基准价格');
+$('clearHist').onclick=()=>{if(confirm('确定清空全部历史比例记录？')){localStorage.removeItem('levcalc_history');renderHistory()}};
+['productName','underName'].forEach(id=>$(id).addEventListener('input',renderHistory));
+update();renderHistory();
+</script></body></html>
